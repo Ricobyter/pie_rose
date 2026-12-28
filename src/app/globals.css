@@ -1,0 +1,541 @@
+@import "tailwindcss";
+
+/* Colours come from config/theme.ts as --theme-* variables on <html>. */
+
+@theme inline {
+  --font-serif: var(--font-eb-garamond), Georgia, serif;
+}
+
+@layer base {
+  body {
+    background: var(--theme-background);
+    color: var(--theme-text);
+    font-family: var(--font-serif);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  .atmosphere-glow {
+    background: radial-gradient(
+      ellipse 55% 48% at 50% 45%,
+      color-mix(in srgb, var(--theme-secondary) 45%, transparent),
+      color-mix(in srgb, var(--theme-surface) 70%, transparent) 45%,
+      transparent 78%
+    );
+  }
+
+  /* Warms the centre while the rose gathers. */
+  .bloom-glow {
+    background: radial-gradient(
+      ellipse 45% 45% at 50% 50%,
+      color-mix(in srgb, var(--theme-primary) calc(26% * var(--theme-glow-intensity)), transparent),
+      transparent 75%
+    );
+  }
+
+  .atmosphere-vignette {
+    background: radial-gradient(ellipse at center, transparent 45%, color-mix(in srgb, var(--theme-vignette) 65%, transparent));
+  }
+
+  .pi-button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(15rem, min(84vw, 66vh), 42rem);
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    cursor: pointer;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .pi-button:focus-visible {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-accent) 60%, transparent);
+  }
+
+  .pi-halo {
+    border-radius: inherit;
+    background: radial-gradient(circle, color-mix(in srgb, var(--theme-primary) 24%, transparent), transparent 66%);
+    opacity: 0.45;
+    transition:
+      opacity 0.9s ease,
+      transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .pi-glyph {
+    position: relative;
+    font-size: clamp(15rem, min(92vw, 80vh), 50rem);
+    line-height: 0.8;
+    /* π sits on the baseline; lift it to the optical centre of the circle. */
+    translate: 0 -0.14em;
+    user-select: none;
+    background: linear-gradient(
+      170deg,
+      var(--theme-pi-1) 28%,
+      var(--theme-pi-2) 46%,
+      var(--theme-pi-3) 76%
+    );
+    background-clip: text;
+    color: transparent;
+    /* drop-shadow, not text-shadow: it follows the gradient-filled glyph. */
+    filter: drop-shadow(0 0 18px color-mix(in srgb, var(--theme-glow) calc(55% * var(--theme-glow-intensity)), transparent))
+      drop-shadow(0 0 60px color-mix(in srgb, var(--theme-glow) calc(35% * var(--theme-glow-intensity)), transparent));
+    transition:
+      filter 0.9s ease,
+      scale 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .pi-button:is(:hover, :focus-visible) .pi-halo {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+
+  .pi-button:is(:hover, :focus-visible) .pi-glyph {
+    scale: 1.035;
+    filter: drop-shadow(0 0 22px color-mix(in srgb, var(--theme-glow) calc(42% * var(--theme-glow-intensity)), transparent))
+      drop-shadow(0 0 80px color-mix(in srgb, var(--theme-glow) calc(70% * var(--theme-glow-intensity)), transparent));
+  }
+
+  .pi-button:enabled:active .pi-glyph {
+    scale: 0.985;
+    transition-duration: 0.15s;
+  }
+
+  /* Scaled and faded by the transformation timeline. */
+  .pi-stage {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+  }
+
+  .pi-stage > * {
+    grid-area: 1 / 1;
+  }
+
+  .pi-halo {
+    width: 92%;
+    height: 92%;
+  }
+
+  .pi-button:disabled {
+    cursor: default;
+    box-shadow: none;
+  }
+
+  [data-phase="transforming"] .pi-halo {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+
+  [data-phase="transforming"] .pi-glyph {
+    filter: drop-shadow(0 0 26px color-mix(in srgb, var(--theme-glow) calc(55% * var(--theme-glow-intensity)), transparent))
+      drop-shadow(0 0 90px color-mix(in srgb, var(--theme-glow) calc(85% * var(--theme-glow-intensity)), transparent));
+  }
+
+  [data-phase="number"] .pi-button,
+  [data-phase="digits"] .pi-button,
+  [data-phase="roseTransforming"] .pi-button,
+  [data-phase="rose"] .pi-button,
+  [data-phase="leaving"] .pi-button {
+    visibility: hidden;
+  }
+
+  /* The quote and replay control. Its height is kept clear of the rose. */
+  .finale {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(0.25rem, 1.2vh, 0.9rem);
+    padding: 0.5rem max(1.25rem, env(safe-area-inset-right))
+      calc(env(safe-area-inset-bottom) + clamp(0.5rem, 2.5vh, 1.75rem))
+      max(1.25rem, env(safe-area-inset-left));
+    pointer-events: none;
+    text-align: center;
+  }
+
+  .finale [data-finale] {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  .finale-quote {
+    max-width: 34rem;
+    font-size: clamp(1.15rem, min(2.4vw, 4vh) + 0.5rem, 1.85rem);
+    font-style: italic;
+    line-height: 1.4;
+    letter-spacing: 0.04em;
+    text-wrap: balance;
+    color: var(--theme-highlight);
+    text-shadow: 0 0 24px color-mix(in srgb, var(--theme-glow) calc(80% * var(--theme-glow-intensity)), transparent);
+  }
+
+  /* Shared quotes keep their line breaks and shrink as they grow. */
+  .finale-quote blockquote p {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .finale-quote[data-length="medium"] {
+    font-size: clamp(1.05rem, min(1.8vw, 3vh) + 0.45rem, 1.5rem);
+  }
+
+  .finale-quote[data-length="long"] {
+    max-width: 40rem;
+    font-size: clamp(0.95rem, min(1.2vw, 2vh) + 0.45rem, 1.25rem);
+    letter-spacing: 0.02em;
+  }
+
+  .finale-quote figcaption,
+  .finale-note {
+    margin-top: 0.35rem;
+    font-size: 0.7em;
+    color: var(--theme-accent);
+  }
+
+  .finale-replay {
+    min-width: 7rem;
+    min-height: 2.75rem;
+    padding-left: 0.4em;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4em;
+    color: var(--theme-accent);
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+    transition: color 0.4s ease;
+  }
+
+  .sound-toggle {
+    position: fixed;
+    top: max(0.75rem, env(safe-area-inset-top));
+    right: max(0.75rem, env(safe-area-inset-right));
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 9999px;
+    cursor: pointer;
+    color: var(--theme-accent);
+    opacity: 0.75;
+    touch-action: manipulation;
+    transition: opacity 0.4s ease;
+  }
+
+  .sound-toggle:is(:hover, :focus-visible) {
+    opacity: 1;
+  }
+
+  .finale-replay:is(:hover, :focus-visible) {
+    color: var(--theme-highlight);
+  }
+
+  :is(.sound-toggle, .finale-replay):focus-visible {
+    outline: 1px solid color-mix(in srgb, var(--theme-accent) 60%, transparent);
+    outline-offset: 2px;
+  }
+
+  /* The private studio and the share link messages. */
+  .studio {
+    min-height: 100dvh;
+    padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+      max(3rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  }
+
+  .studio-column {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+    max-width: 36rem;
+    margin-inline: auto;
+  }
+
+  .studio-header,
+  .share-message {
+    text-align: center;
+  }
+
+  .studio-mark {
+    font-size: 3.5rem;
+    line-height: 1;
+    color: var(--theme-primary);
+    text-shadow: 0 0 32px var(--theme-glow);
+  }
+
+  .studio-header h1,
+  .studio-form label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4em;
+    color: var(--theme-accent);
+  }
+
+  .studio-form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .studio-editor,
+  .studio-pin,
+  .studio-result input {
+    width: 100%;
+    border: 1px solid color-mix(in srgb, var(--theme-primary) 55%, transparent);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--theme-surface) 75%, transparent);
+    color: var(--theme-highlight);
+    caret-color: var(--theme-accent);
+  }
+
+  .studio-editor {
+    min-height: 10rem;
+    resize: vertical;
+    padding: 1.25rem;
+    font-size: clamp(1.25rem, 4vw, 1.6rem);
+    font-style: italic;
+    line-height: 1.45;
+    text-align: center;
+  }
+
+  .studio-editor::placeholder {
+    color: color-mix(in srgb, var(--theme-accent) 45%, transparent);
+  }
+
+  .studio-pin {
+    max-width: 16rem;
+    padding: 0.75rem;
+    font-size: 2rem;
+    text-align: center;
+    letter-spacing: 0.4em;
+  }
+
+  .studio :is(input, textarea, button):focus-visible,
+  .share-message :is(a, button):focus-visible {
+    outline: 1px solid var(--theme-accent);
+    outline-offset: 2px;
+  }
+
+  .studio-count {
+    align-self: flex-end;
+    font-size: 0.8rem;
+    color: var(--theme-accent);
+  }
+
+  .studio-count[data-over="true"],
+  .studio-error {
+    color: var(--theme-highlight);
+  }
+
+  .studio-error:empty {
+    display: none;
+  }
+
+  .studio-button {
+    min-height: 2.75rem;
+    padding: 0.6rem 1.75rem;
+    border: 1px solid var(--theme-primary);
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--theme-primary) 30%, transparent);
+    color: var(--theme-highlight);
+    letter-spacing: 0.08em;
+    cursor: pointer;
+  }
+
+  .studio-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--theme-primary) 55%, transparent);
+  }
+
+  .studio-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .studio-link {
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--theme-accent);
+    cursor: pointer;
+  }
+
+  .studio-link:hover {
+    color: var(--theme-highlight);
+  }
+
+  .studio-lock {
+    align-self: center;
+    font-size: 0.8rem;
+  }
+
+  .studio-result {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .studio-result input {
+    padding: 0.7rem 0.9rem;
+    font-size: 1rem;
+    text-align: center;
+  }
+
+  .studio-note {
+    text-align: center;
+    color: var(--theme-accent);
+  }
+
+  .studio-list li {
+    padding-block: 1rem 0.25rem;
+    border-top: 1px solid color-mix(in srgb, var(--theme-primary) 35%, transparent);
+  }
+
+  .studio-preview {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    font-style: italic;
+    font-size: 1.15rem;
+  }
+
+  .studio-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    color: var(--theme-accent);
+    font-size: 0.9rem;
+  }
+
+  .studio-row time {
+    margin-right: auto;
+  }
+
+  .share-message {
+    display: flex;
+    min-height: 100dvh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    padding: 1.5rem;
+    font-size: 1.4rem;
+    font-style: italic;
+  }
+
+  .share-message .studio-link {
+    display: grid;
+    place-items: center;
+    font-size: 1rem;
+  }
+
+  /* The still rose, when WebGL is unavailable. */
+  .rose-still {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 3rem 1rem 0;
+    pointer-events: none;
+    animation: still-in 2s ease both;
+  }
+
+  .rose-still svg {
+    width: min(100%, 52rem);
+    min-height: 0;
+    flex: 1;
+    font-family: var(--font-serif);
+    /* A figure is about 0.65 em tall: this makes it one unit. */
+    font-size: 1.54px;
+    font-weight: 500;
+    text-anchor: middle;
+  }
+
+  .rose-still p {
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: var(--theme-accent);
+    opacity: 0.8;
+  }
+
+  @keyframes still-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Only used when WebGL is unavailable. */
+  .number-fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    opacity: 0;
+    font-size: min(34vw, 40vh);
+    color: color-mix(in srgb, var(--theme-accent) 55%, var(--theme-primary));
+    text-shadow: 0 0 40px color-mix(in srgb, var(--theme-glow) calc(70% * var(--theme-glow-intensity)), transparent);
+  }
+
+  .digits-fallback {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    max-height: 80%;
+    width: min(86%, 46rem);
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-align: center;
+    font-size: clamp(1rem, 3.5vw, 1.6rem);
+    letter-spacing: 0.2em;
+    line-height: 1.7;
+    color: var(--theme-accent);
+    opacity: 0;
+  }
+
+  .begin-hint {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.55em;
+    /* Balances the trailing letter-space so the text is truly centred. */
+    padding-left: 0.55em;
+    text-align: center;
+    color: var(--theme-accent);
+    transition: color 0.6s ease;
+  }
+
+  section:has(.pi-button:is(:hover, :focus-visible)) .begin-hint {
+    color: var(--theme-highlight);
+  }
+}
+
+/* Starting state for the entrance timeline (components/animations/Reveal). */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pi-halo,
+  .pi-glyph,
+  .begin-hint {
+    transition: none;
+  }
+
+  .pi-button:is(:hover, :focus-visible, :active) :is(.pi-halo, .pi-glyph) {
+    scale: none;
+    transform: none;
+  }
+}
