@@ -11,7 +11,7 @@ const serif = EB_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "PI — Infinite Bloom",
+  title: "PI ",
   description: "An interactive mathematical art experience built around π.",
 };
 

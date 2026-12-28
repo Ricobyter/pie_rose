@@ -9,7 +9,7 @@ import { listQuotes } from "@/server/quoteStore";
 import { hasSession, studioSecrets } from "@/server/studio";
 
 export const metadata: Metadata = {
-  title: "Studio — PI: Infinite Bloom",
+  title: "Studio PI",
   robots: { index: false, follow: false },
 };
 
